@@ -141,6 +141,9 @@ struct Ctx<'a> {
     a: At,
     fit: f32,
     preview: bool,
+    /// The panel's width where it is laid out (a growing panel, the title, is wider than its home) and the band's.
+    w: f32,
+    band: f32,
 }
 
 /// The band in its own px, `width` of them wide (`views::paint` scales it by Toolbars scaling). In each row the panels
@@ -190,7 +193,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
                 separator(ui, p.x, p.row, lemon);
             }
             let mark = ui.mark();
-            let all = panel(ui, &Ctx { s, f, a, fit, preview: false }, p.panel);
+            let all = panel(ui, &Ctx { s, f, a, fit, preview: false, w: p.w, band: width }, p.panel);
             if editing {
                 ui.forget(mark);
                 item_frame(ui, l, p);
@@ -233,7 +236,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
         ui.hit(r, Action::Bar(BarHit::Logo), "Logo - drag onto the palette to take it off");
         frame(ui, r.inset(2.0));
     } else {
-        ui.hit(r, Action::MenuItem(menus::HELP_MENU, menus::HELP_ABOUT), "About Lemon Studio");
+        ui.hit(r, Action::MenuItem(menus::HELP_MENU, menus::HELP_ABOUT), "About Lohan");
     }
     icons::logo(ui.c, lx, mid, 26.0 * h / 81.0, if lemon { t.toolbar_edge } else { t.toolbar_line });
 }
@@ -256,6 +259,7 @@ fn panel(ui: &mut Ui, c: &Ctx, p: Panel) -> bool {
     match p {
         Panel::Caption => caption(ui, c),
         Panel::Hint => hint_panel(ui, c),
+        Panel::Title => title_panel(ui, c),
         Panel::Transport => transport(ui, c),
         Panel::Recording => return recording(ui, c),
         Panel::Time => time(ui, c),
@@ -282,13 +286,26 @@ fn caption(ui: &mut Ui, c: &Ctx) {
     for (x, icon, action, hint) in [
         (4.0, Icon::Minimize, Action::Minimize, "Minimize"),
         (24.0, Icon::Restore, Action::Maximize, "Restore / maximize"),
-        (44.0, Icon::Close, Action::Close, "Exit Lemon Studio"),
+        (44.0, Icon::Close, Action::Close, "Exit Lohan"),
     ] {
         let r = a.r(Rect::new(x, 11.0, 19.0, 19.0));
         let hov = ui.hit(r, action, hint);
         super::button_face(ui, r, if hov { super::Look::Hover } else { super::Look::Off });
         icons::draw(ui.c, icon, r.inset(3.5), if hov { ui.t.tx(0xffffff) } else { t.glyph });
     }
+}
+
+/// Title panel: the project's name, centred on the window where the panel's room allows (else at its left edge). The
+/// band drags the window behind it, so the name is the grip of the title row.
+fn title_panel(ui: &mut Ui, c: &Ctx) {
+    let (t, a, f) = (ui.t, c.a, c.f);
+    let name = f.title.trim_start_matches('[').trim_end_matches(']');
+    let font = Font::new(15);
+    // The panel's home left edge is x 68 (`Panel::home`).
+    let (x, w) = (a.x(68.0), c.w.max(0.0));
+    let tw = ui.c.text_width(font, name);
+    let left = if tw >= w { x } else { (c.band / 2.0 - tw / 2.0).clamp(x, x + w - tw) };
+    ui.c.text_clip(font, left, a.y(11.0), w, t.text, name);
 }
 
 /// Hint panel: project title + hint / message.
@@ -1059,7 +1076,7 @@ pub fn paint_palette(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
                 let dx = ((r.w - (x1 - x0)) / 2.0).floor();
                 let a = At { dx: r.x + dx - x0, dy: r.y - ROW_H * row as f32 };
                 let mark = ui.mark();
-                panel(ui, &Ctx { s, f, a, fit: f32::INFINITY, preview: true }, pn);
+                panel(ui, &Ctx { s, f, a, fit: f32::INFINITY, preview: true, w: x1 - x0, band: x1 - x0 }, pn);
                 ui.forget(mark);
             }
             Tile::Logo => icons::logo(ui.c, r.cx(), r.cy(), 13.0, if super::lemon(ui) { t.toolbar_edge } else { t.toolbar_line }),

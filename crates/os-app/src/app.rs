@@ -2996,6 +2996,12 @@ impl App {
         for d in views::band_rects(&self.state, r) {
             self.damage_rect(d);
         }
+        // The project's name in the title row follows the hint panel's changes, whole.
+        if !r.intersect(&HINT_RECT).is_empty() {
+            if let Some(t) = views::title_rect(&self.state) {
+                self.damage_rect(t);
+            }
+        }
         if self.state.toolbar.hint_bar && !r.intersect(&HINT_RECT).is_empty() {
             self.damage_rect(views::toolbar::hint_bar_rect(&self.state));
         }
