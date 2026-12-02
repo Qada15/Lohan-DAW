@@ -1,0 +1,40 @@
+# Lohan: يبني نسخة Windows ويرفع lohan.exe كملف جاهز للتحميل.
+# يعمل يدوياً فقط (زر Run workflow) لتوفير دقائق GitHub Actions المجانية.
+name: Build Windows
+
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # يحفظ المكتبات المبنية، فالبناء الثاني وما بعده أسرع بكثير.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: lohan-windows
+
+      - name: Build
+        shell: bash
+        run: cargo build --release --locked -p lemonstudio
+
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir dist
+          cp target/release/lemonstudio.exe dist/lohan.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lohan-windows
+          path: dist/lohan.exe
+          if-no-files-found: error
+          retention-days: 3
