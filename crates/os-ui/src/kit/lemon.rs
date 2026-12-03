@@ -104,25 +104,39 @@ pub fn raised(c: &mut Canvas, r: Rect, base: Color, radius: f32) {
 
 // ---------------------------------------------------------------- buttons
 
-/// Toolbar / caption button: rounded square; lemon when on or pressed; only an outline when not available.
+/// Toolbar / caption button: restrained raised surface; the blue brand gradient is reserved for active states.
 pub fn button(c: &mut Canvas, t: &Palette, r: Rect, st: State) {
     let rr = r.inset(1.0);
     let rad = r_btn(t).min(rr.w / 2.0).min(rr.h / 2.0);
     if st.disabled && !(st.on || st.pressed) {
-        c.stroke_rrect(rr, rad, 1.0, t.button.mix(t.toolbar, 0.4));
+        c.stroke_rrect(rr, rad, 1.0, t.button.mix(t.toolbar, 0.55));
         return;
     }
     if st.on || st.pressed {
         lit_in(c, t, rr, rad, st.hover && st.on);
         return;
     }
-    c.fill_rrect(rr, rad, face(t.button, st));
+
+    let base = if st.hover { t.button_hi } else { t.button };
+    c.fill_rrect(rr, rad, base);
+    if rr.w > 5.0 && rr.h > 5.0 {
+        c.stroke_rrect(rr.inset(0.5), (rad - 0.5).max(0.0), 1.0,
+            t.toolbar_line.mix(t.glyph, if st.hover { 0.20 } else { 0.08 }));
+    }
 }
 
-/// Small square push button (scroll arrows, spin buttons).
+/// Small square push button (scroll arrows, spin buttons): quieter than a primary toolbar button.
 pub fn flat_button(c: &mut Canvas, t: &Palette, r: Rect, st: State) {
+    let rr = r.inset(0.5);
+    let rad = r_small(t).min(rr.w / 2.0).min(rr.h / 2.0);
     let base = t.button.mix(t.scrollbar, 0.5);
-    c.fill_rrect(r.inset(0.5), r_small(t), face(base, st));
+    let fill = if st.pressed { base.shade(-0.08) }
+        else if st.hover { base.mix(t.button_hi, 0.65) }
+        else { base };
+    c.fill_rrect(rr, rad, fill);
+    if st.hover || st.pressed {
+        c.stroke_rrect(rr, rad, 1.0, t.brand_lit(brand::DARK_HIGHLIGHT).with_alpha(100));
+    }
 }
 
 pub fn arrow_button(c: &mut Canvas, t: &Palette, r: Rect, dir: Dir, st: State) {
@@ -216,9 +230,14 @@ pub fn knob(c: &mut Canvas, t: &Palette, cx: f32, cy: f32, r: f32, value: f32, b
     if show_arc && span > 0.01 {
         c.arc(cx, cy, ring, a0.min(a1), span, w, value_col);
     }
-    let base = if st.hover && !off { Color::rgb(0x505050) } else { Color::rgb(0x454545) };
-    c.fill_rect_gradient(Rect::new(cx - disc, cy - disc, 2.0 * disc, 2.0 * disc), base.shade(0.06), base.shade(-0.18), disc);
-    let pc = if off { t.text_faint } else if st.hover { Color::rgb(0xffffff) } else { t.glyph };
+    let base = if off { t.sunken.mix(t.toolbar, 0.35) }
+        else if st.hover { t.button_hi }
+        else { t.button };
+    c.fill_circle(cx, cy, disc, base.shade(-0.28));
+    c.fill_rect_gradient(
+        Rect::new(cx - disc + 1.0, cy - disc + 1.0, 2.0 * (disc - 1.0), 2.0 * (disc - 1.0)),
+        base.shade(0.08), base.shade(-0.16), (disc - 1.0).max(1.0));
+    let pc = if off { t.text_faint } else if st.hover { t.tx(0xffffff) } else { t.glyph };
     let (p0, p1) = (disc * 0.25, (disc - 1.5).max(1.0));
     c.line(cx + p0 * a.cos(), cy + p0 * a.sin(), cx + p1 * a.cos(), cy + p1 * a.sin(), (disc * 0.22).clamp(1.4, 2.2), pc);
 }
@@ -227,10 +246,13 @@ pub fn knob(c: &mut Canvas, t: &Palette, cx: f32, cy: f32, r: f32, value: f32, b
 /// lemon when the track is selected.
 pub fn fader_handle(c: &mut Canvas, t: &Palette, cx: f32, cy: f32, selected: bool, st: State) {
     let h = Rect::new(cx - 7.0, cy - 11.0, 14.0, 23.0);
-    c.fill_rrect(h.outset(1.0), 5.0, Color::rgb(0x161616));
-    let base = if st.hover || st.pressed { Color::rgb(0x6a6a6a) } else { Color::rgb(0x5c5c5c) };
-    c.fill_rect_gradient(h, base.shade(0.08), base.shade(-0.25), 4.0);
-    let line = if selected { t.brand_sel(brand::MAIN) } else { Color::rgb(0xdedede) };
+    c.fill_rrect(h.outset(1.0), 5.0, t.sunken.shade(-0.35));
+    let base = if st.disabled { t.button.mix(t.toolbar, 0.5) }
+        else if st.pressed { t.button_hi.shade(-0.08) }
+        else if st.hover { t.button_hi }
+        else { t.button };
+    c.fill_rect_gradient(h, base.shade(0.10), base.shade(-0.18), 4.0);
+    let line = if selected { t.brand_sel(brand::HIGHLIGHT) } else { t.glyph.with_alpha(210) };
     c.fill_rrect(Rect::new(h.x + 2.0, cy - 1.0, h.w - 4.0, 2.0), 1.0, line);
 }
 
