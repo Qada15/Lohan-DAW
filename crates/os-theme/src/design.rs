@@ -293,7 +293,7 @@ fn map_of(d: Design) -> Option<DesignMap> {// This code is a part of L e m o n S
             ramp: LEMON_RAMP,
             tint: COOL_TINT,
             accent: lemon::MAIN,
-            highlight: lemon::MAIN,
+            highlight: lemon::HIGHLIGHT,
             mute: lemon::MAIN,
             text: lemon::TEXT,
             text_bg: lemon::DARK,
@@ -585,7 +585,7 @@ pub fn default_text(d: Design) -> String {
             format!(
                 "Hue=0\nSaturation=-256\nLightness=-153\nContrast=-8\nText=0\n{}{}{}{}BackMode=2\n",
                 v("Selected", lemon::MAIN),
-                v("Highlight", lemon::MAIN),
+                v("Highlight", lemon::HIGHLIGHT),
                 v("Mute", lemon::MAIN),
                 v("TextColor", lemon::TEXT)
             )
@@ -680,8 +680,7 @@ mod tests {
         // orange highlights on lemon.
         let g = p.s(0x505355);
         assert!(g.r.abs_diff(0x66) <= 6 && g.r == g.g && g.g == g.b, "{g}");
-        let (h, s, _) = p.h(0xfb9244).hsl();
-        assert!((h - lemon::MAIN.hsl().0).abs() < 4.0 && s > 0.8, "{}", p.h(0xfb9244));
+        assert_eq!(p.h(0xfb9244), lemon::HIGHLIGHT, "highlight role uses the lighter blue");
         assert_eq!(p.a(0xa8e44a), lemon::MAIN);
     }
 
