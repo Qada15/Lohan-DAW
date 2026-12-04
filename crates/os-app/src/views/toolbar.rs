@@ -294,7 +294,8 @@ fn caption(ui: &mut Ui, c: &Ctx) {
         let r = a.r(Rect::new(x, 0.0, 22.0, 40.0));
         let hov = ui.hit(r, action, hint);
         if hov {
-            let face = if close { t.record } else { t.button_hi };
+            // Windows caption hover: neutral grey for system buttons, native red for Close.
+            let face = if close { t.s(0xe81123) } else { t.button_hi };
             ui.c.fill_rect(r, face);
         }
         let glyph = if hov { t.tx(0xffffff) } else { t.glyph };
@@ -360,8 +361,8 @@ fn transport(ui: &mut Ui, c: &Ctx) {
     let lemon = super::lemon(ui);
     let capsule = a.span(383.0, 483.0, 4.0, 36.0);
     if lemon {
-        // Lemon: one rounded-square tray, each section a rounded square inside it.
-        os_ui::kit::lemon::outlined(ui.c, capsule, 7.0, t.toolbar_line.shade(-0.15), t.sunken);
+        // One quiet rounded tray; avoid a hard outline around the transport controls.
+        ui.c.fill_rrect(capsule, 7.0, t.sunken);
     } else {
         ui.c.fill_rrect(capsule, 15.0, t.toolbar_line.shade(-0.2));
         ui.c.fill_rect_gradient(capsule.inset(1.0), t.sunken.shade(0.03), t.sunken.shade(-0.05), 14.0);
