@@ -284,15 +284,20 @@ fn panel(ui: &mut Ui, c: &Ctx, p: Panel) -> bool {
 /// Caption buttons.
 fn caption(ui: &mut Ui, c: &Ctx) {
     let (t, a) = (ui.t, c.a);
-    for (x, icon, action, hint) in [
-        (4.0, Icon::Minimize, Action::Minimize, "Minimize"),
-        (24.0, Icon::Restore, Action::Maximize, "Restore / maximize"),
-        (44.0, Icon::Close, Action::Close, "Exit Lohan"),
+    // Compact Windows-like caption controls: equal-width hit targets fill the title-row height.
+    for (x, icon, action, hint, close) in [
+        (0.0, Icon::Minimize, Action::Minimize, "Minimize", false),
+        (22.0, Icon::Restore, Action::Maximize, "Maximize / restore", false),
+        (44.0, Icon::Close, Action::Close, "Close Lohan", true),
     ] {
-        let r = a.r(Rect::new(x, 11.0, 19.0, 19.0));
+        let r = a.r(Rect::new(x, 0.0, 22.0, 40.0));
         let hov = ui.hit(r, action, hint);
-        super::button_face(ui, r, if hov { super::Look::Hover } else { super::Look::Off });
-        icons::draw(ui.c, icon, r.inset(3.5), if hov { ui.t.tx(0xffffff) } else { t.glyph });
+        if hov {
+            let face = if close { t.record } else { t.button_hi };
+            ui.c.fill_rect(r, face);
+        }
+        let glyph = if hov { t.tx(0xffffff) } else { t.glyph };
+        icons::draw(ui.c, icon, Rect::new(r.cx() - 5.0, r.cy() - 5.0, 10.0, 10.0), glyph);
     }
 }
 
