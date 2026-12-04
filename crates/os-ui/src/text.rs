@@ -46,7 +46,8 @@ impl Face {
     #[cfg(windows)]
     fn gdi_name(self) -> &'static str {
         match self {
-            Face::Ui => "Cuprum",
+            // Use the native, neutral Windows UI sans-serif for Lohan's interface.
+            Face::Ui => "Segoe UI",
             Face::Light => "Segoe UI",
         }
     }
