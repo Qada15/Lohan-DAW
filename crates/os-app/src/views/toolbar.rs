@@ -130,7 +130,8 @@ pub fn paint_hint_bar(ui: &mut Ui, s: &State, f: &FrameInfo) {
 }
 
 fn btn(x: f32, y: f32) -> Rect {
-    Rect::new(x, y, 30.0, 33.0)
+    // Toolbar controls share a 32 × 32 logical-pixel footprint.
+    Rect::new(x, y, 32.0, 32.0)
 }
 
 /// What a panel paints with: where it is, where the row's room ends (`room`, band px) and whether it is a palette
@@ -385,8 +386,8 @@ fn transport(ui: &mut Ui, c: &Ctx) {
     // Lit while playing, with a pause glyph (Play pauses); unlit with the play glyph when paused.
     let play_on = f.playing && !f.paused;
     for (r, icon, on, action, hint) in [
-        (a.span(419.0, 449.0, 5.0, 35.0), Icon::Play, play_on, Action::Play, "Play / pause (Space plays / stops)"),
-        (a.span(450.0, 482.0, 5.0, 35.0), Icon::Stop, false, Action::Stop, "Stop (Space)"),
+        (a.span(418.0, 450.0, 4.0, 36.0), Icon::Play, play_on, Action::Play, "Play / pause (Space plays / stops)"),
+        (a.span(450.0, 482.0, 4.0, 36.0), Icon::Stop, false, Action::Stop, "Stop (Space)"),
     ] {
         let hov = ui.hit(r, action.clone(), hint);
         let on = on || ui.down(r, &action);
