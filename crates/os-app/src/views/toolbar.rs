@@ -153,7 +153,8 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
     let t = ui.t;
     let lemon = super::lemon(ui);
     let l = &s.bar.layout;
-    // Lohan's toolbar geometry is fixed; editing controls are intentionally disabled.\n    let editing = false;
+    // Lohan's toolbar geometry is fixed; editing controls are intentionally disabled.
+    let editing = false;
     let fit = fit(s, width);
     let (rows, h) = (l.rows.len(), l.height());
     // Separator lines: off from the Toolbars menu (spec: ui/toolbar-menu.md §2).
