@@ -252,20 +252,22 @@ pub fn scroll_thumb(t: &Palette, st: State) -> Color {
 
 // ---------------------------------------------------------------- windows and popups
 
-/// Outer frame + body of a floating window: rounded, 1 px outline, title-coloured body.
+/// Outer body of a floating window: clean rounded surface without a heavy outline.
 pub fn window(c: &mut Canvas, t: &Palette, r: Rect) {
-    outlined(c, r, r_panel(t), t.window_border, t.window_title);
+    c.fill_rrect(r, r_panel(t), t.window_title);
 }
 
 /// The client area well inside a floating window frame (rounded at the bottom like the window).
 pub fn client(c: &mut Canvas, t: &Palette, r: Rect) {
-    c.fill_rrect(r, (r_panel(t) - 3.0).max(2.0), t.window_border.mix(t.window_title, 0.3));
+    c.fill_rrect(r, (r_panel(t) - 3.0).max(2.0), t.window_body);
 }
 
-/// Popup / dropdown panel body (no shadow: it would paint outside the popup's damage rect).
+/// Floating popup surface with a restrained lower shadow, kept inside its damage bounds.
 pub fn popup(c: &mut Canvas, t: &Palette, r: Rect) {
     let rad = 6.0;
-    outlined(c, r, rad, t.menu_pop_border, t.menu_pop);
+    c.fill_rrect(r, rad, t.menu_pop);
+    let shadow = t.menu_pop_border.with_alpha(72);
+    c.fill_rrect(Rect::new(r.x + 2.0, r.bottom() - 2.0, (r.w - 4.0).max(0.0), 1.0), 0.5, shadow);
 }
 
 /// Hovered row of a list or menu: an inset rounded bar in the coloured dark.
