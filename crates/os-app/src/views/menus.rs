@@ -1236,7 +1236,7 @@ pub fn toolbar_items(s: &State) -> Vec<crate::playlist::PItem> {
     let switch = |label: &'static str, sw: Switch, on: bool| PItem::new(label, Cmd::Toolbar(sw)).mark(Mark::Check(on));
     let mut items = vec![
         PItem::head("Toolbars"),
-        switch("Edit", Switch::Edit, s.bar.editing),
+        // Lohan keeps the toolbar layout fixed; visual customization remains available through presets.
         switch("Separators", Switch::Separators, o.separators),
         switch("Flat buttons", Switch::Flat, o.flat),
         PItem::not_yet("Show detected MIDI chords near the status bar").mark(Mark::Check(false)),
