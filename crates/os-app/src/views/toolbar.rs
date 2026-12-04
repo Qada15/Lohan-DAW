@@ -153,8 +153,8 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
     let t = ui.t;
     let lemon = super::lemon(ui);
     let l = &s.bar.layout;
-    // Lohan's toolbar geometry is fixed; editing controls are intentionally disabled.
-    let editing = false;
+    // Lohan fixes the title row; the rows under it are the ones the editor moves.
+    let editing = s.bar.editing;
     let fit = fit(s, width);
     let (rows, h) = (l.rows.len(), l.height());
     // Separator lines: off from the Toolbars menu (spec: ui/toolbar-menu.md §2).
@@ -167,17 +167,19 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
             ui.c.fill_rect(Rect::new(0.0, ROW_H * r as f32, width, 1.0), t.toolbar_line);
         }
     } else {
+        // Flat rows: one colour, no gradient or bottom shadow to give the band depth.
         for r in 0..rows {
             let (top, bottom) = l.row_span(r);
-            let (a, b) = if r == 0 { (0.025, -0.015) } else { (0.02, -0.02) };
-            ui.c.fill_rect_gradient(Rect::new(0.0, top, width, bottom - top), t.toolbar.shade(a), t.toolbar.shade(b), 0.0);
+            ui.c.fill_rect(Rect::new(0.0, top, width, bottom - top), t.toolbar);
             if r > 0 {
                 let line = if seps { t.toolbar_line } else { t.toolbar.shade(-0.015) };
                 ui.c.fill_rect(Rect::new(0.0, ROW_H * r as f32, width, 1.0), line);
             }
         }
     }
-    ui.c.fill_rect(Rect::new(0.0, h, width, 2.0), t.toolbar_line);
+    // The band's bottom edge: a flat hairline, not a shadow.
+    ui.c.fill_rect(Rect::new(0.0, h, width, 1.0), t.toolbar_line);
+    ui.c.fill_rect(Rect::new(0.0, h + 1.0, width, 1.0), t.toolbar);
     // Empty toolbar areas drag the window (registered first, so controls win).
     ui.hit(Rect::new(0.0, 0.0, width, h), Action::DragWindow, "");
 
@@ -196,7 +198,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
             }
             let mark = ui.mark();
             let all = panel(ui, &Ctx { s, f, a, fit, preview: false, w: p.w, band: width }, p.panel);
-            if editing {
+            if editing && p.row > 0 {
                 ui.forget(mark);
                 item_frame(ui, l, p);
             }
@@ -1021,11 +1023,12 @@ fn space_picture(ui: &mut Ui, r: Rect, p: Panel) {
     }
 }
 
-/// While editing, each row starts with a grip (a column of short dashes) that drags the row.
+/// While editing, each row starts with a grip (a column of short dashes) that drags the row. The title row has none: it
+/// is never moved.
 fn grips(ui: &mut Ui, s: &State) {
     let t = ui.t;
     let l = &s.bar.layout;
-    for row in 0..l.rows.len() {
+    for row in 1..l.rows.len() {
         let (top, bottom) = l.row_span(row);
         let r = Rect::new(0.0, top, crate::toolbar::GRIP_W, bottom - top);
         let hov = ui.hit(r, Action::Bar(BarHit::Grip(row)), "Row - drag onto the other row to swap them");
