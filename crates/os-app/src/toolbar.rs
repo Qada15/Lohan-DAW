@@ -17,7 +17,7 @@ use os_ui::Rect;
 /// A row's height in band px (row 1's top edge to row 2's).
 pub const ROW_H: f32 = 41.0;
 /// Rows a layout has at most.
-pub const MAX_ROWS: usize = 2;
+pub const MAX_ROWS: usize = 3;
 /// The fixed space's width.
 pub const SPACE_W: f32 = 20.0;
 /// What the logo keeps free at the band's right end when flexible spaces share the rest.
@@ -36,6 +36,8 @@ const KEY: &str = "toolbar_layout";
 pub enum Panel {
     Caption,
     Hint,
+    /// The project's name, centred in the window's title row; it takes the room the row's other panels leave.
+    Title,
     Transport,
     Recording,
     Time,
@@ -51,6 +53,8 @@ pub enum Panel {
     Pattern,
     Windows,
     Tools,
+    /// The page tabs (ARRANGE, PIANO, RACK, MIX): each shows its window, maximized.
+    Pages,
     /// A fixed space (`SPACE_W`).
     Space,
     /// A space that grows: the flexible spaces of a row share what the window leaves over.
@@ -58,10 +62,11 @@ pub enum Panel {
 }
 
 /// Every panel, in the palette's order.
-pub const PANELS: [Panel; 19] = [
+pub const PANELS: [Panel; 21] = [
     Panel::Menu,
     Panel::Hint,
     Panel::Caption,
+    Panel::Title,
     Panel::Transport,
     Panel::Recording,
     Panel::Time,
@@ -76,6 +81,7 @@ pub const PANELS: [Panel; 19] = [
     Panel::Pattern,
     Panel::Windows,
     Panel::Tools,
+    Panel::Pages,
     Panel::Space,
     Panel::Flex,
 ];
@@ -86,6 +92,7 @@ impl Panel {
         match self {
             Panel::Caption => "caption",
             Panel::Hint => "hint",
+            Panel::Title => "title",
             Panel::Transport => "transport",
             Panel::Recording => "recording",
             Panel::Time => "time",
@@ -101,6 +108,7 @@ impl Panel {
             Panel::Pattern => "pattern",
             Panel::Windows => "windows",
             Panel::Tools => "tools",
+            Panel::Pages => "pages",
             Panel::Space => "space",
             Panel::Flex => "flex",
         }
@@ -115,6 +123,7 @@ impl Panel {
         match self {
             Panel::Caption => "Caption buttons",
             Panel::Hint => "Hint panel",
+            Panel::Title => "Project title",
             Panel::Transport => "Transport",
             Panel::Recording => "Recording options",
             Panel::Time => "Time display",
@@ -130,6 +139,7 @@ impl Panel {
             Panel::Pattern => "Pattern picker",
             Panel::Windows => "Window buttons",
             Panel::Tools => "Pickers and tools",
+            Panel::Pages => "Page tabs",
             Panel::Space => "Space",
             Panel::Flex => "Flexible space",
         }
@@ -146,6 +156,7 @@ impl Panel {
         match self {
             Panel::Caption => (0, 0.0, 68.0),
             Panel::Hint => (0, 68.0, 379.0),
+            Panel::Title => (0, 68.0, 379.0),
             Panel::Transport => (0, 379.0, 575.0),
             Panel::Recording => (0, 575.0, 743.0),
             Panel::Time => (0, 743.0, 876.0),
@@ -161,6 +172,7 @@ impl Panel {
             Panel::Pattern => (1, 834.0, 967.0),
             Panel::Windows => (1, 967.0, 1136.0),
             Panel::Tools => (1, 1136.0, 1270.0),
+            Panel::Pages => (1, 1270.0, 1540.0),
             Panel::Space => (0, 0.0, SPACE_W),
             Panel::Flex => (0, 0.0, 0.0),
         }
@@ -177,6 +189,7 @@ impl Panel {
         match self {
             Panel::Caption => 63.0,
             Panel::Hint => 376.0,
+            Panel::Title => 376.0,
             Panel::Transport => 570.0,
             Panel::Recording => 610.0,
             Panel::Time => 873.0,
@@ -192,6 +205,7 @@ impl Panel {
             Panel::Pattern => 962.0,
             Panel::Windows => 1003.0,
             Panel::Tools => 1168.0,
+            Panel::Pages => 1336.0,
             Panel::Space | Panel::Flex => 0.0,
         }
     }
@@ -245,7 +259,7 @@ pub struct Layout {
 
 impl Default for Layout {
     fn default() -> Self {
-        Layout::classic()
+        Layout::lohan()
     }
 }
 
@@ -253,6 +267,11 @@ impl Layout {
     /// The layout of spec ui/main-window.md §1-3.
     pub fn classic() -> Layout {
         PRESETS[0].layout()
+    }
+
+    /// Lohan's own: the title row over one row of controls (the last factory preset).
+    pub fn lohan() -> Layout {
+        PRESETS[PRESETS.len() - 1].layout()
     }
 
     /// The panels' band height, its bottom edge excepted: 81 px for two rows, 40 for one.
@@ -316,7 +335,7 @@ impl Layout {
 
     /// The layout kept in `settings.txt`; the classic one when there is none or it cannot be read.
     pub fn load() -> Layout {
-        crate::settings_file::get(KEY).and_then(|v| Layout::parse(&v)).unwrap_or_else(Layout::classic)
+        crate::settings_file::get(KEY).and_then(|v| Layout::parse(&v)).unwrap_or_else(Layout::lohan)
     }
 
     /// Keeps the layout for the next start.
@@ -386,11 +405,15 @@ pub fn place(l: &Layout, width: f32, editing: bool) -> Vec<Placed> {
     let avail = width - if l.logo { LOGO_ROOM } else { 0.0 };
     let mut out = Vec::new();
     for (r, row) in l.rows.iter().enumerate() {
-        let flexes = row.iter().filter(|&&p| p == Panel::Flex).count();
+        let flexes = row.iter().filter(|&&p| matches!(p, Panel::Flex | Panel::Title)).count();
         let share = if flexes == 0 { 0.0 } else { ((avail - row_width(row, editing)).max(0.0) / flexes as f32).floor() };
         let mut x = lead;
         for (idx, &panel) in row.iter().enumerate() {
-            let w = if panel == Panel::Flex { min_flex + share } else { panel.width() };
+            let w = match panel {
+                Panel::Flex => min_flex + share,
+                Panel::Title => panel.width() + share,
+                _ => panel.width(),
+            };
             out.push(Placed { panel, row: r, idx, x, w });
             x += w;
         }
@@ -419,7 +442,7 @@ impl Preset {
 use Panel::*;
 
 /// The factory presets, in the Toolbars menu's order.
-pub const PRESETS: [Preset; 8] = [
+pub const PRESETS: [Preset; 9] = [
     Preset {
         name: "Classic",
         rows: &[&[Caption, Hint, Transport, Recording, Time, Monitor, Cpu, Utilities], &[Menu, Volume, Pitch, SongPos, Modes, Snap, Pattern, Windows, Tools]],
@@ -448,6 +471,18 @@ pub const PRESETS: [Preset; 8] = [
     Preset { name: "Compact", rows: &[&[Menu, Transport, Time, Pattern, Flex, Caption], &[Hint, SongPos, Windows, Snap]], logo: false },
     Preset { name: "One row", rows: &[&[Menu, Hint, Transport, Time, Monitor, Pattern, Snap, Windows, Cpu, Flex, Caption]], logo: false },
     Preset { name: "One row, centered", rows: &[&[Menu, Flex, Transport, Time, Monitor, Pattern, Windows, Flex, Hint, Caption]], logo: false },
+    // Lohan: a title row (the menus at the left, the project's name in the middle, the window's buttons at the right),
+    // the transport row with the page tabs, and the tools row; what does not fit in a narrow window is left out from
+    // the right.
+    Preset {
+        name: "Lohan",
+        rows: &[
+            &[Menu, Title, Caption],
+            &[Transport, Time, Pages, Flex, Monitor, Cpu, Recording],
+            &[Windows, Tools, Modes, Flex, Snap, Pattern, Volume, Pitch, SongPos, Utilities],
+        ],
+        logo: false,
+    },
 ];
 
 /// Where the user's presets are: the user folder's `Toolbar presets` (in tests the thread's folder, `app::theme_dir`).

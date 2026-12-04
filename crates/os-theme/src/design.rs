@@ -34,7 +34,7 @@ impl Design {
     pub fn name(self) -> &'static str {
         match self {
             Design::Citrus => "Citrus",
-            Design::Lemon => "Lemon",
+            Design::Lemon => "Lohan",
         }
     }
 
@@ -42,6 +42,10 @@ impl Design {
     pub fn parse(s: &str) -> Option<Design> {
         if s.trim().eq_ignore_ascii_case("classic") {
             return Some(Design::Citrus);
+        }
+        // Lohan is the skin that was Lemon: files written before the rename still say so.
+        if s.trim().eq_ignore_ascii_case("lemon") {
+            return Some(Design::Lemon);
         }
         Design::ALL.into_iter().find(|d| d.name().eq_ignore_ascii_case(s.trim()))
     }
@@ -73,7 +77,7 @@ pub struct Style {
 
 impl Style {
     pub const CITRUS: Style = Style { design: Design::Citrus, radius: 3.0, radius_small: 2.5, radius_panel: 4.0 };
-    pub const LEMON: Style = Style { design: Design::Lemon, radius: 6.0, radius_small: 4.0, radius_panel: 10.0 };
+    pub const LEMON: Style = Style { design: Design::Lemon, radius: 7.0, radius_small: 5.0, radius_panel: 12.0 };
 
     pub fn is(&self, d: Design) -> bool {
         self.design == d
@@ -182,46 +186,112 @@ pub fn classic_keys() -> Keys {
 /// The Lemon brand palette (owner's base colours, 2026-10-12) and the in-between shades derived from it.
 pub mod lemon {
     use crate::Color;
-    /// Main colour (pale yellow): "on" controls, selection, the playhead, lit steps.
-    pub const MAIN: Color = Color::rgb(0xffe066);
+    // Lohan's colours (visual identity 1.0: warm charcoal greys and the orange accent). The names stay Lemon's: they are
+    // the roles the drawing code asks for.
+    /// Main colour (the orange accent): "on" controls, selection, the playhead, lit steps.
+    pub const MAIN: Color = Color::rgb(0xff8a1c);
     /// Highlight: the bright top of lit controls, hover on lit controls, selected notes.
-    pub const HIGHLIGHT: Color = Color::rgb(0xfff1b8);
+    pub const HIGHLIGHT: Color = Color::rgb(0xffb35e);
     /// Dark: the main surface (toolbar).
-    pub const DARK: Color = Color::rgb(0x3b3b3b);
+    pub const DARK: Color = Color::rgb(0x262626);
     /// Dark highlight: raised faces on hover, hairlines, knob tracks.
-    pub const DARK_HIGHLIGHT: Color = Color::rgb(0x666666);
-    /// Coloured dark: glyphs and text on lemon, unlit LEDs, hovered menu rows.
-    pub const COLORED_DARK: Color = Color::rgb(0x473900);
-    /// In-between: a darker lemon for edges of lit controls and meter bodies.
-    pub const DEEP: Color = Color::rgb(0xc9a92c);
-    /// Text on the greys.
-    pub const TEXT: Color = Color::rgb(0xececec);
+    pub const DARK_HIGHLIGHT: Color = Color::rgb(0x3d3d3d);
+    /// Coloured dark: glyphs and text on the accent, unlit LEDs, hovered menu rows.
+    pub const COLORED_DARK: Color = Color::rgb(0x3a1d00);
+    /// In-between: a darker orange for edges of lit controls and meter bodies.
+    pub const DEEP: Color = Color::rgb(0xb8620f);
+    /// Text on the surfaces.
+    pub const TEXT: Color = Color::rgb(0xdcdcdc);
 }
 
 /// Lemon: Classic lightness -> Lemon lightness. Classic's toolbar (0.19) lands on DARK (#3b3b3b, 0.231) and the
 /// 0.33 raised greys on DARK_HIGHLIGHT (#666666, 0.40); the near-black lists and rulers lift to about #151515.
 const LEMON_RAMP: &[(f32, f32)] = &[
-    (0.0, 0.07),
-    (0.03, 0.085),
-    (0.06, 0.10),
-    (0.10, 0.125),
-    (0.13, 0.15),
-    (0.155, 0.18),
-    (0.19, 0.231),
-    (0.23, 0.285),
-    (0.27, 0.33),
-    (0.33, 0.40),
-    (0.5, 0.56),
-    (0.8, 0.84),
+    (0.0, 0.03),
+    (0.03, 0.055),
+    (0.06, 0.075),
+    (0.10, 0.095),
+    (0.13, 0.115),
+    (0.155, 0.13),
+    (0.19, 0.151),
+    (0.23, 0.185),
+    (0.27, 0.212),
+    (0.33, 0.26),
+    (0.5, 0.42),
+    (0.8, 0.80),
     (1.0, 1.0),
 ];
+
+/// Lemon's literal greys (lightness) -> Lohan's: its toolbar (0.231) lands on #262626 (0.149), its raised
+/// greys on the lighter charcoals.
+const GREY_RAMP: &[(f32, f32)] = &[
+    (0.0, 0.03),
+    (0.09, 0.06),
+    (0.125, 0.085),
+    (0.15, 0.10),
+    (0.18, 0.12),
+    (0.20, 0.135),
+    (0.231, 0.151),
+    (0.26, 0.172),
+    (0.285, 0.19),
+    (0.33, 0.222),
+    (0.40, 0.27),
+    (0.47, 0.32),
+    (0.56, 0.42),
+    (0.70, 0.60),
+    (0.84, 0.80),
+    (0.93, 0.87),
+    (1.0, 1.0),
+];
+
+/// Hue (degrees) and saturation of Lohan's neutrals: a charcoal with a trace of warmth.
+const COOL_TINT: (f32, f32) = (30.0, 0.03);
+
+/// `l` through the lightness points `ramp` (ascending input).
+fn lerp_ramp(ramp: &[(f32, f32)], l: f32) -> f32 {
+    if l <= ramp[0].0 {
+        return ramp[0].1;
+    }
+    for w in ramp.windows(2) {
+        let ((a, fa), (b, fb)) = (w[0], w[1]);
+        if l <= b {
+            let t = if b > a { (l - a) / (b - a) } else { 1.0 };
+            return fa + (fb - fa) * t;
+        }
+    }
+    ramp[ramp.len() - 1].1
+}
+
+/// The literal colours of a design table (`overrides`) in Lohan's: greys re-laid on the cool charcoal, yellows (steps, the
+/// default clip, notes) turned to the accent's orange. The brand constants and the signal and category colours stay.
+fn lohan_colours(v: Vec<(&'static str, Color)>) -> Vec<(&'static str, Color)> {
+    use lemon::*;
+    let brand = [MAIN, HIGHLIGHT, DARK, DARK_HIGHLIGHT, COLORED_DARK, DEEP, TEXT];
+    v.into_iter()
+        .map(|(name, c)| {
+            if brand.contains(&c) {
+                return (name, c);
+            }
+            let (h, s, l) = c.hsl();
+            let chroma = f32::from(c.r.max(c.g).max(c.b) - c.r.min(c.g).min(c.b)) / 255.0;
+            let c2 = if chroma < 0.04 {
+                Color::from_hsl_pub(COOL_TINT.0, COOL_TINT.1, lerp_ramp(GREY_RAMP, l), c.a)
+            } else if (30.0..75.0).contains(&h) {
+                Color::from_hsl_pub(27.0, (s * 0.7).clamp(0.0, 1.0), lerp_ramp(GREY_RAMP, l), c.a)
+            } else {
+                c
+            };
+            (name, c2)
+        })
+        .collect()
+}
 
 fn map_of(d: Design) -> Option<DesignMap> {// This code is a part of L e m o n S t u d i o.
     match d {
         Design::Citrus => None,
         Design::Lemon => Some(DesignMap {
             ramp: LEMON_RAMP,
-            tint: (48.0, 0.0),
+            tint: COOL_TINT,
             accent: lemon::MAIN,
             highlight: lemon::MAIN,
             mute: lemon::MAIN,
@@ -237,7 +307,7 @@ fn overrides(d: Design) -> Vec<(&'static str, Color)> {
     use lemon::*;
     match d {
         Design::Citrus => vec![],
-        Design::Lemon => vec![
+        Design::Lemon => lohan_colours(vec![
             ("toolbar", DARK),
             ("toolbar_line", c(0x2a2a2a)),
             ("toolbar_edge", c(0x4a4a4a)),
@@ -362,7 +432,7 @@ fn overrides(d: Design) -> Vec<(&'static str, Color)> {
             ("key_black_lit_left", c(0xa88f25)),
             ("velocity", MAIN),
             ("velocity_dot", COLORED_DARK),
-        ],
+        ]),
     }
 }
 

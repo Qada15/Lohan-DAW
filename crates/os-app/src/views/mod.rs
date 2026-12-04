@@ -135,6 +135,13 @@ pub fn band_rect(s: &State, r: Rect) -> Rect {
     scale_rect(a.r(r), band_k(s))
 }
 
+/// Where the title panel (the project's name, centred in its row) is drawn now, in the window's px; `None` when the
+/// layout has none. It grows with the window, so its changes repaint it whole (`App::damage_band`).
+pub fn title_rect(s: &State) -> Option<Rect> {
+    let p = placed(s).into_iter().find(|p| p.panel == crate::toolbar::Panel::Title)?;
+    Some(scale_rect(p.rect(&s.bar.layout), band_k(s)))
+}
+
 /// The parts of rect `r` of the top band, given in its panels' home px (`band_rect`), in the window's px where each of
 /// those panels is drawn now: to repaint them (`App::damage_band`). Panels that are not on the toolbar give none.
 pub fn band_rects(s: &State, r: Rect) -> Vec<Rect> {
@@ -184,7 +191,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
     if docked.is_none() && !crate::wallpaper::paint(ui, work) {
         let wm = ui.t.watermark;
         icons::logo(ui.c, work.cx(), work.cy() + 40.0, 170.0, wm);
-        let version = format!("Lemon Studio v{}", crate::version::staged());
+        let version = format!("Lohan v{}", crate::version::staged());
         let vc = ui.t.version_text;
         let vw = ui.c.text_width(crate::views::fnt(16.0), &version);
         ui.c.text(crate::views::fnt(16.0), work.cx() - vw / 2.0, h - 22.0, vc, &version);
