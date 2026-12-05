@@ -9640,7 +9640,9 @@ impl App {
 
     /// Puts layout `l` on the toolbar and keeps it (`settings.txt`). When the band's height changes (one row or two),
     /// the workspace's top moves with it, the floating windows too.
-    fn set_toolbar_layout(&mut self, l: crate::toolbar::Layout) {
+    fn set_toolbar_layout(&mut self, mut l: crate::toolbar::Layout) {
+        // Lohan's title row stays at the top of every layout, presets included.
+        crate::toolbar::lock_title_row(&mut l);
         let s = &mut self.state;
         let before = views::band_h(s);
         s.bar.layout = l;
@@ -9671,7 +9673,8 @@ impl App {
             }
             BarHit::Rows(n) => {
                 let mut l = self.state.bar.layout.clone();
-                l.set_rows(n);
+                // The title row is fixed, so at least one row stays under it to edit.
+                l.set_rows(n.max(2));
                 return self.set_toolbar_layout(l);
             }
             BarHit::Done => return self.toolbar_edit(false),

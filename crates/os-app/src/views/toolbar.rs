@@ -130,7 +130,8 @@ pub fn paint_hint_bar(ui: &mut Ui, s: &State, f: &FrameInfo) {
 }
 
 fn btn(x: f32, y: f32) -> Rect {
-    Rect::new(x, y, 30.0, 33.0)
+    // Toolbar controls share a 32 × 32 logical-pixel footprint.
+    Rect::new(x, y, 32.0, 32.0)
 }
 
 /// What a panel paints with: where it is, where the row's room ends (`room`, band px) and whether it is a palette
@@ -152,6 +153,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
     let t = ui.t;
     let lemon = super::lemon(ui);
     let l = &s.bar.layout;
+    // Lohan fixes the title row; the rows under it are the ones the editor moves.
     let editing = s.bar.editing;
     let fit = fit(s, width);
     let (rows, h) = (l.rows.len(), l.height());
@@ -165,17 +167,19 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
             ui.c.fill_rect(Rect::new(0.0, ROW_H * r as f32, width, 1.0), t.toolbar_line);
         }
     } else {
+        // Flat rows: one colour, no gradient or bottom shadow to give the band depth.
         for r in 0..rows {
             let (top, bottom) = l.row_span(r);
-            let (a, b) = if r == 0 { (0.025, -0.015) } else { (0.02, -0.02) };
-            ui.c.fill_rect_gradient(Rect::new(0.0, top, width, bottom - top), t.toolbar.shade(a), t.toolbar.shade(b), 0.0);
+            ui.c.fill_rect(Rect::new(0.0, top, width, bottom - top), t.toolbar);
             if r > 0 {
                 let line = if seps { t.toolbar_line } else { t.toolbar.shade(-0.015) };
                 ui.c.fill_rect(Rect::new(0.0, ROW_H * r as f32, width, 1.0), line);
             }
         }
     }
-    ui.c.fill_rect(Rect::new(0.0, h, width, 2.0), t.toolbar_line);
+    // The band's bottom edge: a flat hairline, not a shadow.
+    ui.c.fill_rect(Rect::new(0.0, h, width, 1.0), t.toolbar_line);
+    ui.c.fill_rect(Rect::new(0.0, h + 1.0, width, 1.0), t.toolbar);
     // Empty toolbar areas drag the window (registered first, so controls win).
     ui.hit(Rect::new(0.0, 0.0, width, h), Action::DragWindow, "");
 
@@ -194,7 +198,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
             }
             let mark = ui.mark();
             let all = panel(ui, &Ctx { s, f, a, fit, preview: false, w: p.w, band: width }, p.panel);
-            if editing {
+            if editing && p.row > 0 {
                 ui.forget(mark);
                 item_frame(ui, l, p);
             }
@@ -284,15 +288,21 @@ fn panel(ui: &mut Ui, c: &Ctx, p: Panel) -> bool {
 /// Caption buttons.
 fn caption(ui: &mut Ui, c: &Ctx) {
     let (t, a) = (ui.t, c.a);
-    for (x, icon, action, hint) in [
-        (4.0, Icon::Minimize, Action::Minimize, "Minimize"),
-        (24.0, Icon::Restore, Action::Maximize, "Restore / maximize"),
-        (44.0, Icon::Close, Action::Close, "Exit Lohan"),
+    // Compact Windows-like caption controls: equal-width hit targets fill the title-row height.
+    for (x, icon, action, hint, close) in [
+        (0.0, Icon::Minimize, Action::Minimize, "Minimize", false),
+        (22.0, Icon::Restore, Action::Maximize, "Maximize / restore", false),
+        (44.0, Icon::Close, Action::Close, "Close Lohan", true),
     ] {
-        let r = a.r(Rect::new(x, 11.0, 19.0, 19.0));
+        let r = a.r(Rect::new(x, 0.0, 22.0, 40.0));
         let hov = ui.hit(r, action, hint);
-        super::button_face(ui, r, if hov { super::Look::Hover } else { super::Look::Off });
-        icons::draw(ui.c, icon, r.inset(3.5), if hov { ui.t.tx(0xffffff) } else { t.glyph });
+        if hov {
+            // Windows caption hover: neutral grey for system buttons, native red for Close.
+            let face = if close { t.s(0xe81123) } else { t.button_hi };
+            ui.c.fill_rect(r, face);
+        }
+        let glyph = if hov { t.tx(0xffffff) } else { t.glyph };
+        icons::draw(ui.c, icon, Rect::new(r.cx() - 5.0, r.cy() - 5.0, 10.0, 10.0), glyph);
     }
 }
 
@@ -354,8 +364,8 @@ fn transport(ui: &mut Ui, c: &Ctx) {
     let lemon = super::lemon(ui);
     let capsule = a.span(383.0, 483.0, 4.0, 36.0);
     if lemon {
-        // Lemon: one rounded-square tray, each section a rounded square inside it.
-        os_ui::kit::lemon::outlined(ui.c, capsule, 7.0, t.toolbar_line.shade(-0.15), t.sunken);
+        // One quiet rounded tray; avoid a hard outline around the transport controls.
+        ui.c.fill_rrect(capsule, 7.0, t.sunken);
     } else {
         ui.c.fill_rrect(capsule, 15.0, t.toolbar_line.shade(-0.2));
         ui.c.fill_rect_gradient(capsule.inset(1.0), t.sunken.shade(0.03), t.sunken.shade(-0.05), 14.0);
@@ -380,8 +390,8 @@ fn transport(ui: &mut Ui, c: &Ctx) {
     // Lit while playing, with a pause glyph (Play pauses); unlit with the play glyph when paused.
     let play_on = f.playing && !f.paused;
     for (r, icon, on, action, hint) in [
-        (a.span(419.0, 449.0, 5.0, 35.0), Icon::Play, play_on, Action::Play, "Play / pause (Space plays / stops)"),
-        (a.span(450.0, 482.0, 5.0, 35.0), Icon::Stop, false, Action::Stop, "Stop (Space)"),
+        (a.span(418.0, 450.0, 4.0, 36.0), Icon::Play, play_on, Action::Play, "Play / pause (Space plays / stops)"),
+        (a.span(450.0, 482.0, 4.0, 36.0), Icon::Stop, false, Action::Stop, "Stop (Space)"),
     ] {
         let hov = ui.hit(r, action.clone(), hint);
         let on = on || ui.down(r, &action);
@@ -1013,11 +1023,12 @@ fn space_picture(ui: &mut Ui, r: Rect, p: Panel) {
     }
 }
 
-/// While editing, each row starts with a grip (a column of short dashes) that drags the row.
+/// While editing, each row starts with a grip (a column of short dashes) that drags the row. The title row has none: it
+/// is never moved.
 fn grips(ui: &mut Ui, s: &State) {
     let t = ui.t;
     let l = &s.bar.layout;
-    for row in 0..l.rows.len() {
+    for row in 1..l.rows.len() {
         let (top, bottom) = l.row_span(row);
         let r = Rect::new(0.0, top, crate::toolbar::GRIP_W, bottom - top);
         let hov = ui.hit(r, Action::Bar(BarHit::Grip(row)), "Row - drag onto the other row to swap them");

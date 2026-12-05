@@ -77,7 +77,7 @@ pub struct Style {
 
 impl Style {
     pub const CITRUS: Style = Style { design: Design::Citrus, radius: 3.0, radius_small: 2.5, radius_panel: 4.0 };
-    pub const LEMON: Style = Style { design: Design::Lemon, radius: 7.0, radius_small: 5.0, radius_panel: 12.0 };
+    pub const LEMON: Style = Style { design: Design::Lemon, radius: 6.0, radius_small: 4.0, radius_panel: 8.0 };
 
     pub fn is(&self, d: Design) -> bool {
         self.design == d

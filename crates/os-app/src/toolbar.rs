@@ -333,9 +333,12 @@ impl Layout {
         Some(Layout { rows, logo })
     }
 
-    /// The layout kept in `settings.txt`; the classic one when there is none or it cannot be read.
+    /// The layout kept in `settings.txt`; Lohan's when there is none or it cannot be read. The title row is put back
+    /// when an older file kept a layout without it.
     pub fn load() -> Layout {
-        crate::settings_file::get(KEY).and_then(|v| Layout::parse(&v)).unwrap_or_else(Layout::lohan)
+        let mut l = crate::settings_file::get(KEY).and_then(|v| Layout::parse(&v)).unwrap_or_else(Layout::lohan);
+        lock_title_row(&mut l);
+        l
     }
 
     /// Keeps the layout for the next start.
@@ -361,6 +364,24 @@ impl Layout {
     pub fn factory(&self) -> Option<usize> {
         PRESETS.iter().position(|p| p.layout() == *self)
     }
+}
+
+/// Lohan's title row: the menus at the left, the project's name in the middle and the window's buttons at the right.
+pub const TITLE_ROW: [Panel; 3] = [Panel::Menu, Panel::Title, Panel::Caption];
+
+/// Puts the title row back at the top of `l`, keeping its other rows under it (the last one goes when the layout
+/// already has `MAX_ROWS`): every preset and every edit lands below the title row, which is never edited.
+pub fn lock_title_row(l: &mut Layout) {
+    let title = TITLE_ROW.to_vec();
+    if l.rows.first() != Some(&title) {
+        l.rows.insert(0, title);
+        l.rows.truncate(MAX_ROWS);
+    }
+}
+
+/// Whether `l` starts with Lohan's fixed title row (`TITLE_ROW`): it is never edited and nothing lands on it.
+pub fn has_title_row(l: &Layout) -> bool {
+    l.rows.first().map(Vec::as_slice) == Some(&TITLE_ROW[..])
 }
 
 /// A panel as laid out: its row, its index in the row, its left edge and width (band px).
@@ -401,10 +422,13 @@ fn row_width(row: &[Panel], editing: bool) -> f32 {
 /// The panels of `l` laid out in a band `width` px wide, each row after its grip while editing. The flexible spaces of
 /// a row share what the band leaves over (whole px), the logo's room excepted.
 pub fn place(l: &Layout, width: f32, editing: bool) -> Vec<Placed> {
-    let (lead, min_flex) = edit_sizes(editing);
     let avail = width - if l.logo { LOGO_ROOM } else { 0.0 };
+    let fixed_title = has_title_row(l);
     let mut out = Vec::new();
     for (r, row) in l.rows.iter().enumerate() {
+        // The title row is fixed: no grip, and its panels stay at home.
+        let editing = editing && !(fixed_title && r == 0);
+        let (lead, min_flex) = edit_sizes(editing);
         let flexes = row.iter().filter(|&&p| matches!(p, Panel::Flex | Panel::Title)).count();
         let share = if flexes == 0 { 0.0 } else { ((avail - row_width(row, editing)).max(0.0) / flexes as f32).floor() };
         let mut x = lead;
@@ -423,7 +447,8 @@ pub fn place(l: &Layout, width: f32, editing: bool) -> Vec<Placed> {
 
 /// The band width from which every panel shows: the longest row, its flexible spaces as narrow as they get.
 pub fn natural_width(l: &Layout, editing: bool) -> f32 {
-    l.rows.iter().map(|row| row_width(row, editing)).fold(edit_sizes(editing).0, f32::max)
+    let fixed_title = has_title_row(l);
+    l.rows.iter().enumerate().map(|(r, row)| row_width(row, editing && !(fixed_title && r == 0))).fold(0.0, f32::max)
 }
 
 /// A factory preset (spec: ui/toolbar-menu.md §8).
@@ -629,6 +654,10 @@ pub fn drop_at(b: &Bar, width: f32, d: &BarDrag, (x, y): (f32, f32), palette: (f
     let l = &b.layout;
     if (0.0..l.band_h()).contains(&y) {
         let row = ((y / ROW_H) as usize).min(l.rows.len().saturating_sub(1));
+        // The title row is fixed: nothing is dropped on it.
+        if row == 0 && has_title_row(l) {
+            return Target::Nothing;
+        }
         if let Moving::Row(_) = d.moving {
             return Target::Insert { row, idx: 0 };
         }

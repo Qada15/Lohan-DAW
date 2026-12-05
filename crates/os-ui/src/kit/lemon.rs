@@ -134,7 +134,7 @@ pub fn arrow_button(c: &mut Canvas, t: &Palette, r: Rect, dir: Dir, st: State) {
 /// Dropdown combo: rounded dark field, text, a small down chevron.
 pub fn combo(c: &mut Canvas, t: &Palette, r: Rect, text: &str, font: Font, st: State) {
     let base = t.sunken;
-    outlined(c, r, r_btn(t).min(r.h / 2.0), base.shade(-0.2), face(base, st));
+    c.fill_rrect(r, r_btn(t).min(r.h / 2.0), face(base, st));
     let lh = c.line_height(font);
     c.text_clip(font, r.x + 6.0, (r.cy() - lh / 2.0).round(), r.w - 22.0, if st.hover { t.tx(0xffffff) } else { t.text }, text);
     chevron(c, r.right() - 10.0, r.cy(), 3.5, Dir::Down, if st.hover { t.brand_lit(brand::MAIN) } else { t.text_dim });
@@ -143,7 +143,7 @@ pub fn combo(c: &mut Canvas, t: &Palette, r: Rect, text: &str, font: Font, st: S
 /// Number box with a spin mark.
 pub fn value_box(c: &mut Canvas, t: &Palette, r: Rect, text: &str, font: Font, st: State) {
     let base = t.sunken;
-    outlined(c, r, r_small(t).min(r.h / 2.0), base.shade(-0.2), face(base, st));
+    c.fill_rrect(r, r_small(t).min(r.h / 2.0), face(base, st));
     let lh = c.line_height(font);
     c.text_right(font, r.right() - 9.0, (r.cy() - lh / 2.0).round(), if st.hover { t.glyph } else { t.text }, text);
     super::spin_mark(c, r.right() - 4.5, r.cy(), t.text_dim);
@@ -252,20 +252,22 @@ pub fn scroll_thumb(t: &Palette, st: State) -> Color {
 
 // ---------------------------------------------------------------- windows and popups
 
-/// Outer frame + body of a floating window: rounded, 1 px outline, title-coloured body.
+/// Outer body of a floating window: clean rounded surface without a heavy outline.
 pub fn window(c: &mut Canvas, t: &Palette, r: Rect) {
-    outlined(c, r, r_panel(t), t.window_border, t.window_title);
+    c.fill_rrect(r, r_panel(t), t.window_title);
 }
 
 /// The client area well inside a floating window frame (rounded at the bottom like the window).
 pub fn client(c: &mut Canvas, t: &Palette, r: Rect) {
-    c.fill_rrect(r, (r_panel(t) - 3.0).max(2.0), t.window_border.mix(t.window_title, 0.3));
+    c.fill_rrect(r, (r_panel(t) - 3.0).max(2.0), t.window_body);
 }
 
-/// Popup / dropdown panel body (no shadow: it would paint outside the popup's damage rect).
+/// Floating popup surface with a restrained lower shadow, kept inside its damage bounds.
 pub fn popup(c: &mut Canvas, t: &Palette, r: Rect) {
     let rad = 6.0;
-    outlined(c, r, rad, t.menu_pop_border, t.menu_pop);
+    c.fill_rrect(r, rad, t.menu_pop);
+    let shadow = t.menu_pop_border.with_alpha(72);
+    c.fill_rrect(Rect::new(r.x + 2.0, r.bottom() - 2.0, (r.w - 4.0).max(0.0), 1.0), 0.5, shadow);
 }
 
 /// Hovered row of a list or menu: an inset rounded bar in the coloured dark.
